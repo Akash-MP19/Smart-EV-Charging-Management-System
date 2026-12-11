@@ -16,9 +16,12 @@ export async function GET(request, { params }) {
   const auth = await requireAdminAuth(request);
   if (!auth.authenticated) return auth.response;
 
+  let stationIdParam = '';
   try {
-    const stationId = Number(params.id);
-    if (isNaN(stationId)) {
+    const resolvedParams = await params;
+    stationIdParam = resolvedParams?.id ?? '';
+    const stationId = Number(stationIdParam);
+    if (!stationIdParam || isNaN(stationId)) {
       return NextResponse.json({ error: 'Invalid station ID.' }, { status: 400 });
     }
 
@@ -73,6 +76,6 @@ export async function GET(request, { params }) {
       },
     });
   } catch (error) {
-    return handleApiError(error, `GET /api/stations/${params.id}`);
+    return handleApiError(error, `GET /api/stations/${stationIdParam || 'unknown'}`);
   }
 }

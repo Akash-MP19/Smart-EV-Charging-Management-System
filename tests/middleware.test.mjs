@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-// Exercise the actual middleware with a minimal NextResponse adapter.
-const source = readFileSync(new URL('../middleware.js', import.meta.url), 'utf8')
+// Exercise the actual Next.js 16 proxy handler with a minimal NextResponse adapter.
+const source = readFileSync(new URL('../proxy.js', import.meta.url), 'utf8')
   .replace(/^import .*next\/server.*;$/m, '')
   .replace(/export /g, '');
 const NextResponse = {
@@ -12,10 +12,14 @@ const NextResponse = {
   json: (_, options) => ({ status: options.status }),
   redirect: url => ({ status: 307, location: url.href }),
 };
-const middleware = vm.runInNewContext(source + '\nmiddleware;', { NextResponse, Headers, URL });
+const proxy = vm.runInNewContext(source + '\nproxy;', { NextResponse, Headers, URL });
 function request(path, token) {
-  return middleware({ nextUrl: { pathname: path }, url: 'http://localhost:3000' + path,
-    headers: new Headers(), cookies: { get: () => token ? { value: token } : undefined } });
+  return proxy({
+    nextUrl: { pathname: path },
+    url: 'http://localhost:3000' + path,
+    headers: new Headers(),
+    cookies: { get: () => (token ? { value: token } : undefined) },
+  });
 }
 for (const path of ['/api/users', '/api/stations/1.json', '/api/users.js', '/api/payments']) {
   test('rejects unauthenticated ' + path, () => assert.equal(request(path).status, 401));

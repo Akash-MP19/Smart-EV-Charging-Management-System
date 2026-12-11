@@ -9,7 +9,7 @@ const PUBLIC_PATHS = [
   '/api/health',
 ];
 
-export function middleware(request) {
+export function proxy(request) {
   const { pathname } = request.nextUrl;
 
   // 1. Allow internal Next.js assets and static files

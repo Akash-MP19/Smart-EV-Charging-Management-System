@@ -1,8 +1,14 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
+    if (process.env.NODE_ENV === 'production') {
+      await query('SELECT 1');
+      return NextResponse.json({ status: 'ok', database: 'connected' }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     // 1. Basic connectivity check
     const pingResult = await query('SELECT 1 AS connected, VERSION() AS version, DATABASE() AS current_db');
     
@@ -29,9 +35,9 @@ export async function GET() {
       {
         status: 'error',
         database: 'disconnected',
-        error: error.message,
+        error: process.env.NODE_ENV === 'production' ? 'Database unavailable' : error.message,
       },
-      { status: 500 }
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 
 const NAV_ITEMS = [
@@ -18,17 +18,18 @@ const NAV_ITEMS = [
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [admin, setAdmin] = useState(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const isLoginPage = pathname === '/login';
+  const displayedAdmin = isLoginPage ? null : admin;
 
   // Fetch authenticated admin identity when not on login page
   useEffect(() => {
     let isMounted = true;
     if (isLoginPage) {
-      setAdmin(null);
       return;
     }
 
@@ -58,7 +59,10 @@ export default function Navbar() {
     } catch (e) {
       console.error('Logout error:', e);
     } finally {
-      window.location.href = '/login';
+      setAdmin(null);
+      setIsLoggingOut(false);
+      router.replace('/login');
+      router.refresh();
     }
   };
 
@@ -121,13 +125,13 @@ export default function Navbar() {
                   <span>Live</span>
                 </div>
 
-                {admin && (
+                {displayedAdmin && (
                   <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
                     <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold">
                       <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold uppercase">
-                        {admin.name ? admin.name.charAt(0) : 'A'}
+                        {displayedAdmin.name ? displayedAdmin.name.charAt(0) : 'A'}
                       </div>
-                      <span className="max-w-[130px] truncate" title={admin.name}>{admin.name}</span>
+                      <span className="max-w-[130px] truncate" title={displayedAdmin.name}>{displayedAdmin.name}</span>
                     </div>
 
                     <button
@@ -169,15 +173,15 @@ export default function Navbar() {
       {/* Mobile Menu Dropdown */}
       {!isLoginPage && mobileMenuOpen && (
         <div className="lg:hidden border-b border-slate-200 bg-white/95 backdrop-blur px-4 pt-2 pb-4 space-y-1">
-          {admin && (
+          {displayedAdmin && (
             <div className="pb-2 mb-2 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold uppercase">
-                  {admin.name ? admin.name.charAt(0) : 'A'}
+                  {displayedAdmin.name ? displayedAdmin.name.charAt(0) : 'A'}
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-800">{admin.name}</p>
-                  <p className="text-[10px] text-slate-500">{admin.email}</p>
+                  <p className="text-xs font-bold text-slate-800">{displayedAdmin.name}</p>
+                  <p className="text-[10px] text-slate-500">{displayedAdmin.email}</p>
                 </div>
               </div>
               <button

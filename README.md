@@ -202,3 +202,31 @@ http://localhost:3000
 ```
 
 Unauthenticated requests will automatically redirect to the `/login` portal.
+
+
+## Production-readiness verification
+
+Run locally with Node.js 22:
+
+```bash
+npm ci
+node --test tests/*.test.mjs
+npm run lint
+npm run build
+npm audit --omit=dev --audit-level=high
+```
+
+The Verification GitHub Actions workflow runs these checks. Consult the latest run for actual results; a committed workflow does not imply a passing build.
+
+### Deployment checklist (not deployed)
+
+- Provision an isolated MySQL 8 database and verify support for stored routines, triggers and views. Follow the existing setup instructions; never import destructive schema or sample data into a live database.
+- Configure DB_HOST, DB_PORT, DB_USER, DB_PASSWORD and DB_NAME in the hosting provider's secret settings. Use a restricted application database account.
+- Set APP_URL to the exact public HTTPS origin. Enable DB_SSL=true and provide DB_SSL_CA if required by the database provider. Verify TLS separately for database setup scripts.
+- Seed a unique administrator password securely. Do not publish credentials or use real customer data in a public demo.
+- Check /api/health for HTTP 200 when the database is available and 503 when unavailable. Production responses omit schema details.
+- Verify hosting compatibility, backups, restore procedures and connection limits before going live. Railway and Vercel are candidates, not verified deployments.
+
+### Remaining release gates
+
+Middleware regression tests are not a substitute for full database-backed authentication or browser tests. Run the existing npm run test:auth suite only against an isolated seeded test database (it deletes login-attempt records and assumes sample data). Full CRUD, concurrent booking, billing, payment, CSRF, Playwright, dependency remediation and hosted MySQL compatibility remain to be verified. Do not treat this branch as production-certified.

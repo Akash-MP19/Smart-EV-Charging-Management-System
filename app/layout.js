@@ -10,12 +10,12 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }) {
-  const headersList = headers();
+  const headersList = await headers();
   const pathname = headersList.get('x-pathname') || '';
 
   // Server-side session verification for protected page routes
   if (pathname && pathname !== '/login' && !pathname.startsWith('/api/')) {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get('admin_session_token')?.value;
     if (!token) {
       redirect('/login');

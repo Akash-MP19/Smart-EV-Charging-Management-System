@@ -36,23 +36,41 @@ export default function StationsPage() {
   const [deletingStation, setDeletingStation] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  const loadStations = useCallback(async () => {
+    const res = await fetch('/api/stations');
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Failed to fetch stations');
+    return json.data || [];
+  }, []);
+
   const fetchStations = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/stations');
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to fetch stations');
-      setStations(json.data || []);
+      const data = await loadStations();
+      setStations(data);
     } catch (err) {
       setToast({ type: 'error', message: err.message });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadStations]);
 
   useEffect(() => {
-    fetchStations();
-  }, [fetchStations]);
+    let active = true;
+    loadStations()
+      .then((data) => {
+        if (active) setStations(data);
+      })
+      .catch((err) => {
+        if (active) setToast({ type: 'error', message: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadStations]);
 
   const handleOpenAdd = () => {
     setEditingStation(null);

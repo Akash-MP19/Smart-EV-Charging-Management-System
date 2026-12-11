@@ -56,64 +56,108 @@ export default function SessionsPage() {
   const [deletingSession, setDeletingSession] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  const loadLookupsData = useCallback(async () => {
+    const [uRes, vRes, sRes, pRes, tRes] = await Promise.all([
+      fetch('/api/users'),
+      fetch('/api/vehicles'),
+      fetch('/api/stations'),
+      fetch('/api/points'),
+      fetch('/api/tariff-plans'),
+    ]);
+
+    const [uJson, vJson, sJson, pJson, tJson] = await Promise.all([
+      uRes.json(),
+      vRes.json(),
+      sRes.json(),
+      pRes.json(),
+      tRes.json(),
+    ]);
+
+    return {
+      users: uRes.ok ? uJson.data || [] : null,
+      vehicles: vRes.ok ? vJson.data || [] : null,
+      stations: sRes.ok ? sJson.data || [] : null,
+      points: pRes.ok ? pJson.data || [] : null,
+      tariffPlans: tRes.ok ? tJson.data || [] : null,
+    };
+  }, []);
+
   // Fetch lookups
-  const fetchLookups = async () => {
+  const fetchLookups = useCallback(async () => {
     try {
-      const [uRes, vRes, sRes, pRes, tRes] = await Promise.all([
-        fetch('/api/users'),
-        fetch('/api/vehicles'),
-        fetch('/api/stations'),
-        fetch('/api/points'),
-        fetch('/api/tariff-plans'),
-      ]);
-
-      const [uJson, vJson, sJson, pJson, tJson] = await Promise.all([
-        uRes.json(),
-        vRes.json(),
-        sRes.json(),
-        pRes.json(),
-        tRes.json(),
-      ]);
-
-      if (uRes.ok) setUsers(uJson.data || []);
-      if (vRes.ok) setAllVehicles(vJson.data || []);
-      if (sRes.ok) setStations(sJson.data || []);
-      if (pRes.ok) setPoints(pJson.data || []);
-      if (tRes.ok) setTariffPlans(tJson.data || []);
+      const data = await loadLookupsData();
+      if (data.users) setUsers(data.users);
+      if (data.vehicles) setAllVehicles(data.vehicles);
+      if (data.stations) setStations(data.stations);
+      if (data.points) setPoints(data.points);
+      if (data.tariffPlans) setTariffPlans(data.tariffPlans);
     } catch {
       // Lookups handled gracefully
     }
-  };
+  }, [loadLookupsData]);
+
+  const loadSessionsData = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (statusFilter) params.append('status', statusFilter);
+    if (userFilter) params.append('user_id', userFilter);
+    if (stationFilter) params.append('station_id', stationFilter);
+    if (unpaidOnlyFilter) params.append('unpaid_only', 'true');
+
+    const url = `/api/sessions?${params.toString()}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Failed to fetch sessions');
+    return json.data || [];
+  }, [statusFilter, userFilter, stationFilter, unpaidOnlyFilter]);
 
   // Fetch sessions
   const fetchSessions = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (statusFilter) params.append('status', statusFilter);
-      if (userFilter) params.append('user_id', userFilter);
-      if (stationFilter) params.append('station_id', stationFilter);
-      if (unpaidOnlyFilter) params.append('unpaid_only', 'true');
-
-      const url = `/api/sessions?${params.toString()}`;
-      const res = await fetch(url);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to fetch sessions');
-      setSessions(json.data || []);
+      const data = await loadSessionsData();
+      setSessions(data);
     } catch (err) {
       setToast({ type: 'error', message: err.message });
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, userFilter, stationFilter, unpaidOnlyFilter]);
+  }, [loadSessionsData]);
 
   useEffect(() => {
-    fetchLookups();
-  }, []);
+    let active = true;
+    loadLookupsData()
+      .then((data) => {
+        if (!active) return;
+        if (data.users) setUsers(data.users);
+        if (data.vehicles) setAllVehicles(data.vehicles);
+        if (data.stations) setStations(data.stations);
+        if (data.points) setPoints(data.points);
+        if (data.tariffPlans) setTariffPlans(data.tariffPlans);
+      })
+      .catch(() => {
+        // Lookups handled gracefully
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadLookupsData]);
 
   useEffect(() => {
-    fetchSessions();
-  }, [fetchSessions]);
+    let active = true;
+    loadSessionsData()
+      .then((data) => {
+        if (active) setSessions(data);
+      })
+      .catch((err) => {
+        if (active) setToast({ type: 'error', message: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadSessionsData]);
 
   // Derived filtered vehicles based on selected user
   const userVehicles = allVehicles.filter(

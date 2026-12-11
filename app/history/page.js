@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import DataTable from '@/components/DataTable';
 import StatusBadge from '@/components/StatusBadge';
@@ -26,52 +26,54 @@ function HistoryContent() {
   const [toast, setToast] = useState(null);
   const [sqlPanelOpen, setSqlPanelOpen] = useState(false);
 
-  // Fetch users & stations lookups
-  const fetchLookups = async () => {
-    try {
-      const [uRes, sRes] = await Promise.all([
-        fetch('/api/users'),
-        fetch('/api/stations'),
-      ]);
-      const [uJson, sJson] = await Promise.all([uRes.json(), sRes.json()]);
-      if (uRes.ok) setUsers(uJson.data || []);
-      if (sRes.ok) setStations(sJson.data || []);
-    } catch {
-      // Lookups handled gracefully
-    }
-  };
-
-  // Fetch history from v_charging_history
-  const fetchHistory = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (selectedUser) params.append('user_id', selectedUser);
-      if (selectedStation) params.append('station_id', selectedStation);
-      if (selectedStatus) params.append('status', selectedStatus);
-      if (fromDate) params.append('from_date', fromDate);
-      if (toDate) params.append('to_date', toDate);
-
-      const res = await fetch(`/api/history?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to fetch charging history');
-
-      setHistory(json.data || []);
-      setSummary(json.summary || null);
-    } catch (err) {
-      setToast({ type: 'error', message: err.message });
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedUser, selectedStation, selectedStatus, fromDate, toDate]);
-
   useEffect(() => {
-    fetchLookups();
+    let active = true;
+    Promise.all([fetch('/api/users'), fetch('/api/stations')])
+      .then(async ([uRes, sRes]) => {
+        const [uJson, sJson] = await Promise.all([uRes.json(), sRes.json()]);
+        if (!active) return;
+        if (uRes.ok) setUsers(uJson.data || []);
+        if (sRes.ok) setStations(sJson.data || []);
+      })
+      .catch(() => {
+        // Lookups handled gracefully
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    fetchHistory();
-  }, [fetchHistory]);
+    let active = true;
+    const params = new URLSearchParams();
+    if (selectedUser) params.append('user_id', selectedUser);
+    if (selectedStation) params.append('station_id', selectedStation);
+    if (selectedStatus) params.append('status', selectedStatus);
+    if (fromDate) params.append('from_date', fromDate);
+    if (toDate) params.append('to_date', toDate);
+
+    fetch(`/api/history?${params.toString()}`)
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Failed to fetch charging history');
+        return json;
+      })
+      .then((json) => {
+        if (!active) return;
+        setHistory(json.data || []);
+        setSummary(json.summary || null);
+      })
+      .catch((err) => {
+        if (active) setToast({ type: 'error', message: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedUser, selectedStation, selectedStatus, fromDate, toDate]);
 
   const handleResetFilters = () => {
     setSelectedUser('');

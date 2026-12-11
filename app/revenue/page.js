@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import DataTable from '@/components/DataTable';
 import StatusBadge from '@/components/StatusBadge';
 import Toast from '@/components/Toast';
@@ -19,31 +19,36 @@ function RevenueContent() {
   const [sqlPanelOpen, setSqlPanelOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('revenue'); // 'revenue' or 'ranking'
 
-  const fetchRevenue = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (fromDate) params.append('from_date', fromDate);
-      if (toDate) params.append('to_date', toDate);
-
-      const res = await fetch(`/api/revenue?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to fetch revenue analytics');
-
-      setStationRevenue(json.station_revenue || []);
-      setStationRanking(json.station_ranking || []);
-      setSummary(json.summary || null);
-      setDataSource(json.source || 'v_station_revenue');
-    } catch (err) {
-      setToast({ type: 'error', message: err.message });
-    } finally {
-      setLoading(false);
-    }
-  }, [fromDate, toDate]);
-
   useEffect(() => {
-    fetchRevenue();
-  }, [fetchRevenue]);
+    let active = true;
+    const params = new URLSearchParams();
+    if (fromDate) params.append('from_date', fromDate);
+    if (toDate) params.append('to_date', toDate);
+
+    fetch(`/api/revenue?${params.toString()}`)
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Failed to fetch revenue analytics');
+        return json;
+      })
+      .then((json) => {
+        if (!active) return;
+        setStationRevenue(json.station_revenue || []);
+        setStationRanking(json.station_ranking || []);
+        setSummary(json.summary || null);
+        setDataSource(json.source || 'v_station_revenue');
+      })
+      .catch((err) => {
+        if (active) setToast({ type: 'error', message: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fromDate, toDate]);
 
   const handleApplyPreset = (preset) => {
     if (preset === 'all') {

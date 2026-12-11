@@ -212,14 +212,19 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const loadStats = async () => {
+    const res = await fetch('/api/stats');
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Failed to fetch database counts');
+    return json.data;
+  };
+
   const fetchStats = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/stats');
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to fetch database counts');
-      setStats(json.data);
+      const data = await loadStats();
+      setStats(data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -228,7 +233,23 @@ export default function HomePage() {
   };
 
   useEffect(() => {
-    fetchStats();
+    let active = true;
+    loadStats()
+      .then((data) => {
+        if (active) {
+          setStats(data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const statCards = [

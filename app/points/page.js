@@ -35,66 +35,96 @@ export default function PointsPage() {
   const [deletingPoint, setDeletingPoint] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const fetchStations = async () => {
-    try {
-      const res = await fetch('/api/stations');
-      const json = await res.json();
-      if (res.ok) setStations(json.data || []);
-    } catch {
-      // Handled
-    }
-  };
+  const loadConnectors = useCallback(async () => {
+    const res = await fetch('/api/points?distinct_connectors=true');
+    const json = await res.json();
+    return res.ok && json.data?.length > 0 ? json.data : null;
+  }, []);
 
-  const fetchConnectors = async () => {
+  const fetchConnectors = useCallback(async () => {
     try {
-      const res = await fetch('/api/points?distinct_connectors=true');
-      const json = await res.json();
-      if (res.ok && json.data?.length > 0) {
-        setConnectorTypes(json.data);
-      }
+      const data = await loadConnectors();
+      if (data) setConnectorTypes(data);
     } catch {
       // Handled
     }
-  };
+  }, [loadConnectors]);
+
+  const loadPoints = useCallback(async () => {
+    let url = '/api/points';
+    const params = new URLSearchParams();
+
+    if (availableOnlyView) {
+      params.append('available_only', 'true');
+    }
+    if (selectedStation) {
+      params.append('station_id', selectedStation);
+    }
+    if (selectedStatus && !availableOnlyView) {
+      params.append('status', selectedStatus);
+    }
+
+    const queryString = params.toString();
+    if (queryString) url += `?${queryString}`;
+
+    const res = await fetch(url);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Failed to fetch points');
+    return json.data || [];
+  }, [availableOnlyView, selectedStation, selectedStatus]);
 
   const fetchPoints = useCallback(async () => {
     setLoading(true);
     try {
-      let url = '/api/points';
-      const params = new URLSearchParams();
-
-      if (availableOnlyView) {
-        params.append('available_only', 'true');
-      }
-      if (selectedStation) {
-        params.append('station_id', selectedStation);
-      }
-      if (selectedStatus && !availableOnlyView) {
-        params.append('status', selectedStatus);
-      }
-
-      const queryString = params.toString();
-      if (queryString) url += `?${queryString}`;
-
-      const res = await fetch(url);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to fetch points');
-      setPoints(json.data || []);
+      const data = await loadPoints();
+      setPoints(data);
     } catch (err) {
       setToast({ type: 'error', message: err.message });
     } finally {
       setLoading(false);
     }
-  }, [availableOnlyView, selectedStation, selectedStatus]);
+  }, [loadPoints]);
 
   useEffect(() => {
-    fetchStations();
-    fetchConnectors();
-  }, []);
+    let active = true;
+    fetch('/api/stations')
+      .then(async (res) => {
+        const json = await res.json();
+        if (active && res.ok) setStations(json.data || []);
+      })
+      .catch(() => {
+        // Handled
+      });
+
+    loadConnectors()
+      .then((data) => {
+        if (active && data) setConnectorTypes(data);
+      })
+      .catch(() => {
+        // Handled
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadConnectors]);
 
   useEffect(() => {
-    fetchPoints();
-  }, [fetchPoints]);
+    let active = true;
+    loadPoints()
+      .then((data) => {
+        if (active) setPoints(data);
+      })
+      .catch((err) => {
+        if (active) setToast({ type: 'error', message: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadPoints]);
 
   const handleOpenAdd = () => {
     setEditingPoint(null);

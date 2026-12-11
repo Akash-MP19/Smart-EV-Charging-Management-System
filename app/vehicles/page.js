@@ -31,36 +31,57 @@ export default function VehiclesPage() {
   const [deletingVehicle, setDeletingVehicle] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  // Fetch users for the owner dropdown
-  const fetchUsers = async () => {
-    try {
-      const res = await fetch('/api/users');
-      const json = await res.json();
-      if (res.ok) setUsers(json.data || []);
-    } catch {
-      // Ignored; handled elsewhere
-    }
-  };
+  const loadVehicles = useCallback(async (ownerId = selectedOwner) => {
+    const url = ownerId ? `/api/vehicles?user_id=${ownerId}` : '/api/vehicles';
+    const res = await fetch(url);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Failed to fetch vehicles');
+    return json.data || [];
+  }, [selectedOwner]);
 
   const fetchVehicles = useCallback(async (ownerId = selectedOwner) => {
     setLoading(true);
     try {
-      const url = ownerId ? `/api/vehicles?user_id=${ownerId}` : '/api/vehicles';
-      const res = await fetch(url);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to fetch vehicles');
-      setVehicles(json.data || []);
+      const data = await loadVehicles(ownerId);
+      setVehicles(data);
     } catch (err) {
       setToast({ type: 'error', message: err.message });
     } finally {
       setLoading(false);
     }
-  }, [selectedOwner]);
+  }, [loadVehicles, selectedOwner]);
 
   useEffect(() => {
-    fetchUsers();
-    fetchVehicles();
-  }, [fetchVehicles]);
+    let active = true;
+    fetch('/api/users')
+      .then(async (res) => {
+        const json = await res.json();
+        if (active && res.ok) setUsers(json.data || []);
+      })
+      .catch(() => {
+        // Ignored; handled elsewhere
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadVehicles(selectedOwner)
+      .then((data) => {
+        if (active) setVehicles(data);
+      })
+      .catch((err) => {
+        if (active) setToast({ type: 'error', message: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadVehicles, selectedOwner]);
 
   const handleOpenAdd = () => {
     setEditingVehicle(null);

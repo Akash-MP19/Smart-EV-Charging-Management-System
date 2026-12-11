@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
@@ -35,76 +35,122 @@ function PaymentsContent() {
   const [deletingPayment, setDeletingPayment] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  const preselectedHandledRef = useRef(false);
+
+  const loadPaymentsData = useCallback(async () => {
+    const res = await fetch('/api/payments');
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Failed to fetch payments');
+    return json.data || [];
+  }, []);
+
+  const loadEligibleSessionsData = useCallback(async () => {
+    const res = await fetch('/api/payments?eligible_sessions=true');
+    const json = await res.json();
+    return res.ok ? json.data || [] : [];
+  }, []);
+
   // Fetch payments
   const fetchPayments = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/payments');
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to fetch payments');
-      setPayments(json.data || []);
+      const data = await loadPaymentsData();
+      setPayments(data);
     } catch (err) {
       setToast({ type: 'error', message: err.message });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadPaymentsData]);
 
   // Fetch eligible (unpaid completed) sessions
   const fetchEligibleSessions = useCallback(async () => {
     try {
-      const res = await fetch('/api/payments?eligible_sessions=true');
-      const json = await res.json();
-      if (res.ok) setEligibleSessions(json.data || []);
+      const data = await loadEligibleSessionsData();
+      setEligibleSessions(data);
     } catch {
       // Handled gracefully
     }
-  }, []);
+  }, [loadEligibleSessionsData]);
 
-  useEffect(() => {
-    fetchPayments();
-    fetchEligibleSessions();
-  }, [fetchPayments, fetchEligibleSessions]);
-
-  const handleOpenRecord = useCallback((sessionToPay = null) => {
+  const buildRecordModalState = useCallback((sessionToPay, eligibleList) => {
     const today = new Date().toISOString().slice(0, 10);
-    setFormErrors({});
-
-    if (sessionToPay) {
-      setSelectedSessionInfo(sessionToPay);
-      const cost = sessionToPay.computed_cost !== null ? Number(sessionToPay.computed_cost).toFixed(2) : '';
-      setCalculatedCost(sessionToPay.computed_cost !== null ? Number(sessionToPay.computed_cost) : null);
-      setFormData({
-        session_id: String(sessionToPay.session_id),
-        amount: cost,
-        payment_method: 'UPI',
-        payment_date: today,
-      });
-    } else {
-      const firstEligible = eligibleSessions[0];
-      setSelectedSessionInfo(firstEligible || null);
-      if (firstEligible) {
-        const cost = firstEligible.computed_cost !== null ? Number(firstEligible.computed_cost).toFixed(2) : '';
-        setCalculatedCost(firstEligible.computed_cost !== null ? Number(firstEligible.computed_cost) : null);
-        setFormData({
-          session_id: String(firstEligible.session_id),
-          amount: cost,
-          payment_method: 'UPI',
-          payment_date: today,
-        });
-      } else {
-        setCalculatedCost(null);
-        setFormData({
+    const chosen = sessionToPay || eligibleList[0] || null;
+    if (!chosen) {
+      return {
+        selectedSessionInfo: null,
+        calculatedCost: null,
+        formData: {
           session_id: '',
           amount: '',
           payment_method: 'UPI',
           payment_date: today,
-        });
-      }
+        },
+      };
     }
 
+    const cost = chosen.computed_cost !== null ? Number(chosen.computed_cost).toFixed(2) : '';
+    return {
+      selectedSessionInfo: chosen,
+      calculatedCost: chosen.computed_cost !== null ? Number(chosen.computed_cost) : null,
+      formData: {
+        session_id: String(chosen.session_id),
+        amount: cost,
+        payment_method: 'UPI',
+        payment_date: today,
+      },
+    };
+  }, []);
+
+  const handleOpenRecord = useCallback((sessionToPay = null) => {
+    const nextState = buildRecordModalState(sessionToPay, eligibleSessions);
+    setFormErrors({});
+    setSelectedSessionInfo(nextState.selectedSessionInfo);
+    setCalculatedCost(nextState.calculatedCost);
+    setFormData(nextState.formData);
     setModalOpen(true);
-  }, [eligibleSessions]);
+  }, [buildRecordModalState, eligibleSessions]);
+
+  useEffect(() => {
+    let active = true;
+    loadPaymentsData()
+      .then((data) => {
+        if (active) setPayments(data);
+      })
+      .catch((err) => {
+        if (active) setToast({ type: 'error', message: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    loadEligibleSessionsData()
+      .then((eligible) => {
+        if (!active) return;
+        setEligibleSessions(eligible);
+        if (preselectedSessionId && !preselectedHandledRef.current && eligible.length > 0) {
+          const targetSession = eligible.find(
+            (s) => String(s.session_id) === String(preselectedSessionId)
+          );
+          if (targetSession) {
+            preselectedHandledRef.current = true;
+            const nextState = buildRecordModalState(targetSession, eligible);
+            setFormErrors({});
+            setSelectedSessionInfo(nextState.selectedSessionInfo);
+            setCalculatedCost(nextState.calculatedCost);
+            setFormData(nextState.formData);
+            setModalOpen(true);
+          }
+        }
+      })
+      .catch(() => {
+        // Handled gracefully
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadPaymentsData, loadEligibleSessionsData, preselectedSessionId, buildRecordModalState]);
 
   // When a session is selected in the modal, fetch its fn_session_cost
   const handleSessionSelect = async (sessionId) => {
@@ -135,18 +181,6 @@ function PaymentsContent() {
       setCalculatedCost(null);
     }
   };
-
-  // Handle URL preselection (e.g. from /sessions page "Collect" button)
-  useEffect(() => {
-    if (preselectedSessionId && eligibleSessions.length > 0) {
-      const targetSession = eligibleSessions.find(
-        (s) => String(s.session_id) === String(preselectedSessionId)
-      );
-      if (targetSession) {
-        handleOpenRecord(targetSession);
-      }
-    }
-  }, [preselectedSessionId, eligibleSessions, handleOpenRecord]);
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();

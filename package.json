@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "db:setup": "node db/setup.js",
     "db:seed-admin": "node db/seed-admin.js",
     "db:verify-localization": "node db/verify-localization.js",
@@ -15,15 +15,15 @@
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "mysql2": "^3.12.0",
-    "next": "^14.2.25",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "autoprefixer": "^10.4.20",
-    "eslint": "^8.57.1",
-    "eslint-config-next": "^14.2.25",
-    "postcss": "^8.4.49",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.4.17"
   }
 }

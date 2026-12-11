@@ -16,7 +16,7 @@ export function middleware(request) {
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon.ico') ||
-    pathname.includes('.')
+    (!pathname.startsWith('/api/') && /\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$/i.test(pathname))
   ) {
     return NextResponse.next();
   }

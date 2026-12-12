@@ -187,6 +187,28 @@ function LoginForm() {
             </div>
           </form>
 
+          {/* Public demo access: configure only in Vercel Production. */}
+          {process.env.NEXT_PUBLIC_DEMO_PASSWORD && (
+            <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+              <h2 className="font-semibold text-emerald-800">Live Demo Access</h2>
+              <p className="mt-1 text-xs text-slate-600">Public demo with full administrator access to sample data.</p>
+              <p className="mt-3 break-all text-slate-700">Email: admin@smartev.com</p>
+              <p className="mt-1 break-all text-slate-700">Password: {process.env.NEXT_PUBLIC_DEMO_PASSWORD}</p>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setEmail('admin@smartev.com');
+                  setPassword(process.env.NEXT_PUBLIC_DEMO_PASSWORD);
+                  setError('');
+                }}
+                className="mt-3 w-full rounded-lg border border-emerald-300 bg-white px-3 py-2 font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                Use Demo Credentials
+              </button>
+            </div>
+          )}
+
           {/* Security Notice */}
           <div className="mt-8 pt-6 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-500">

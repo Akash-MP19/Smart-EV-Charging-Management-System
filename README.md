@@ -1,232 +1,170 @@
 # Smart EV Charging & Energy Management System
 
-A web-based Electric Vehicle (EV) Charging Station and Energy Management System developed as a Database Management Systems (DBMS) laboratory project. The application manages charging stations, points, user sessions, vehicles, energy allocations, automated billing calculations, and secure administrator access using a MySQL relational database backend.
+A web-based Electric Vehicle (EV) Charging Station and Energy Management System developed as a Database Management Systems (DBMS) project. The application manages charging stations, vehicles, charging sessions, energy allocations, automated billing, and administrator access using a MySQL relational database backend.
+
+## Live Demo
+
+[**Launch Smart EV Charging & Energy Management System**](https://smart-ev-charging-flame.vercel.app/)
+
+- **Email:** `admin@smartev.com`
+- **Password:** Available on the login page.
+- **Access:** Administrator
+
 
 ## Objectives
 
-- Manage EV charging infrastructure, connector points, and renewable energy allocations.
-- Maintain relational integrity and prevent double-booking during active charging sessions.
-- Provide automated billing calculations based on energy consumption and tariff plans.
-- Deliver station revenue analytics and user charging history through relational queries and database views.
-- Provide secure administrator-only authentication with database-backed sessions, CSRF protection, and brute-force mitigation.
+- Manage EV charging infrastructure and renewable energy allocations.
+- Maintain relational integrity and prevent charging point double-booking.
+- Automate billing based on energy consumption and tariff plans.
+- Provide charging history and station revenue analytics.
+- Implement administrator authentication and access control.
 
 ## Technologies Used
 
-- **Frontend & Backend:** Next.js 14 (App Router, JavaScript), React
+- **Frontend & Backend:** Next.js 16, React 19, JavaScript
 - **Styling:** Tailwind CSS
-- **Database:** MySQL 8.0
-- **Database Driver:** `mysql2/promise` (connection pooling, parameterized SQL, and ACID transactions)
-- **Security & Authentication:** `bcryptjs` (salted password hashing), Node.js `crypto` (SHA-256 session token hashing, CSRF origin verification)
+- **Database:** MySQL
+- **Database Driver:** `mysql2/promise`
+- **Authentication:** Bcrypt, SHA-256 session token hashing
+- **Deployment:** Vercel
+- **Cloud Database:** Enzonic MySQL
+- **CI/CD:** GitHub Actions
 
 ## Main Features
 
-1. **User Management (M1):** Register, view, search, update, and manage EV driver accounts with email uniqueness checks.
-2. **Vehicle Management (M2):** Add and manage electric vehicles linked to registered users with unique vehicle numbers.
-3. **Station Management (M3):** Monitor charging stations, slot capacities, operational status, and energy source allocations.
-4. **Charging Point Management (M4):** Manage charging stalls, connector types (CCS2, Type2, CHAdeMO), power ratings, and availability.
-5. **Charging Session Tracking (M5):** Track ongoing and completed charging sessions with concurrency locking to prevent stall double-booking.
-6. **Payment Management (M6):** Calculate session costs dynamically using stored functions and maintain a strict 1:1 session-to-payment record.
-7. **Charging History (M7):** View user charging history, filter by date and status, and review running totals of user spending.
-8. **Revenue Analysis (M8):** Analyze station revenue, delivered energy, and session counts with date range filtering and activity ranking.
-9. **Admin Authentication & Access Control:** Admin-exclusive portal with bcrypt password verification, server-side SHA-256 hashed sessions, HTTP-only cookies, brute-force rate limiting, and CSRF protection.
+1. **User Management:** Register, search, update, and manage EV customer accounts.
+2. **Vehicle Management:** Manage electric vehicles linked to registered users.
+3. **Station Management:** Monitor charging stations, capacity, operational status, and energy allocations.
+4. **Charging Point Management:** Manage connector types, power ratings, and availability.
+5. **Charging Session Tracking:** Track active and completed sessions with concurrency control.
+6. **Payment Management:** Calculate charging costs and maintain payment records.
+7. **Charging History:** Review historical charging sessions and customer expenditure.
+8. **Revenue Analysis:** Analyze station revenue, energy consumption, and session activity.
+9. **Administrator Authentication:** Protect application resources through database-backed authentication and session management.
 
 ## Database Overview
 
-The system runs on the `smart_ev` database across 12 relational tables:
+The system uses 12 relational tables to manage charging operations and administrator authentication.
 
-### Core Charging Management Tables
-1. `USER` – Stores customer profile and contact details.
-2. `CHARGING_STATION` – Stores charging station locations, slot counts, status, and contact numbers.
-3. `ENERGY_SOURCE` – Stores available energy sources (Solar, Grid, Wind) and capacities.
-4. `TARIFF_PLAN` – Stores billing plans and rates per kilowatt-hour.
-5. `VEHICLE` – Stores vehicles linked to users (1:N relationship).
-6. `CHARGING_POINT` – Stores individual charging points at stations (1:N relationship).
-7. `STATION_ENERGY_SOURCE` – Stores energy allocation percentages between stations and energy sources (M:N junction).
-8. `CHARGING_SESSION` – Stores active and historical charging sessions linked to users, vehicles, points, and plans.
-9. `PAYMENT` – Stores payment details for completed charging sessions (1:1 relationship with session).
+### Core Management Tables
 
-### Administrator Authentication Tables
-10. `admin_users` – Stores administrator credentials with salted bcrypt password hashes.
-11. `admin_sessions` – Server-side session store keeping SHA-256 hashed tokens with explicit expiration.
-12. `admin_login_attempts` – Records failed login attempts by IP address and normalized email for brute-force rate limiting.
+| Table | Purpose |
+|---|---|
+| `user` | Customer profiles and contact details |
+| `vehicle` | Electric vehicle and ownership records |
+| `charging_station` | Station information and operational status |
+| `charging_point` | Connector details and availability |
+| `charging_session` | Active and historical charging sessions |
+| `energy_source` | Available energy sources |
+| `station_energy_source` | Station energy allocations |
+| `tariff_plan` | Charging rates and billing plans |
+| `payment` | Session payment records |
 
-### Sample Data Configuration
-The database includes realistic Indian EV ecosystem test data for academic demonstration (PES University DBMS Project):
-- **Customer Profiles:** Priya Sharma (Bengaluru, Karnataka), Rahul Verma (Hyderabad, Telangana), Sneha Kulkarni (Pune, Maharashtra).
-- **Charging Stations:** Bengaluru Tech Park EV Hub, Hyderabad Green Energy Station, Chennai Marina EV Point.
-- **Electric Vehicles:** Tata Nexon EV (`KA-03-AB-1234`), Hyundai Kona Electric (`TS-09-CD-5678`), MG ZS EV (`MH-12-EF-9012`), Mahindra XUV400 (`TN-01-GH-3456`).
+### Authentication Tables
+
+| Table | Purpose |
+|---|---|
+| `admin_users` | Administrator accounts and password hashes |
+| `admin_sessions` | Database-backed session management |
+| `admin_login_attempts` | Login attempt tracking and rate limiting |
+
+The database implements primary and foreign keys, relational constraints, views, stored procedures, stored functions, triggers, and ACID transactions.
+
+## Authentication and Security
+
+- Administrator-only access.
+- Bcrypt password hashing.
+- SHA-256 hashed session tokens.
+- HTTP-only session cookies.
+- Server-side session validation.
+- CSRF protection and parameterized SQL queries.
+- IP-based and email-based login rate limiting.
+- Maximum 10 failed login attempts within a 15-minute window.
+- 24-hour session expiration.
+- TLS-enabled cloud database connectivity.
+
+Public demo access provides administrator permissions and is intended only for sample data.
 
 ## Project Structure
 
-```
+```text
 Smart-EV-Charging-Management-System/
-├── app/                  # Next.js App Router (pages and API routes)
-│   ├── api/              # Backend API route handlers (users, sessions, payments, auth, etc.)
-│   │   └── auth/         # Login, logout, and session identity APIs
-│   ├── history/          # Charging history page (M7)
-│   ├── login/            # Administrator sign-in portal
-│   ├── payments/         # Payment management page (M6)
-│   ├── points/           # Charging points page (M4)
-│   ├── revenue/          # Revenue analysis page (M8)
-│   ├── sessions/         # Charging sessions page (M5)
-│   ├── stations/         # Station management page (M3)
-│   ├── users/            # User management page (M1)
-│   ├── vehicles/         # Vehicle management page (M2)
-│   └── page.js           # Protected dashboard home page
-├── components/           # Reusable UI components (Navbar with admin badge, DataTable, Modals)
-├── db/                   # Database scripts (views, functions, triggers, procedures, auth)
-│   ├── 01_views.sql      # Database views (v_available_points, v_charging_history, v_station_revenue)
-│   ├── 02_functions.sql  # Stored function (fn_session_cost)
-│   ├── 03_triggers.sql   # Relational integrity triggers
-│   ├── 04_procedures.sql # Stored procedure (sp_station_revenue)
-│   ├── 05_demo_queries.sql # Viva demo query validations
-│   ├── 06_admin_auth.sql # Administrator authentication & session tables
-│   ├── optional_demo_data_fix.sql # Demo data reconciliation script
-│   ├── seed-admin.js     # Administrator seed and safe password update utility
-│   ├── setup.js          # Non-destructive additive database setup runner
-│   └── test-phase8.js    # Authentication and security test suite
-├── docs/                 # Detailed documentation
-│   └── SETUP.md          # Comprehensive system setup & deployment guide
-├── lib/                  # DB connection pool (db.js) and Auth/CSRF engine (auth.js)
-├── middleware.js         # Edge route guard protecting dashboard and module pages
-├── schema.sql            # Base relational database schema (9 core tables)
-├── data.sql              # Baseline sample dataset
-├── .env.local.example    # Environment variable configuration template
+├── app/                  # Application pages and API routes
+├── components/           # Reusable UI components
+├── db/                   # Database scripts and utilities
+├── lib/                  # Database connection and authentication
+├── docs/                 # Setup and deployment documentation
+├── tests/                # Regression tests
+├── .github/workflows/    # Automated verification
+├── schema.sql            # Relational database schema
+├── data.sql              # Sample dataset
+├── .env.local.example    # Environment configuration
 ├── package.json          # Dependencies and scripts
-└── README.md             # Project documentation
+└── README.md
 ```
 
 ## Installation and Setup
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/Akash-MP19/Smart-EV-Charging-Management-System.git
-   cd Smart-EV-Charging-Management-System
-   ```
+### 1. Clone the repository
 
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Configure Environment Variables:**
-   Create a `.env.local` configuration file by copying `.env.local.example`:
-   - **Linux / macOS / Windows PowerShell:**
-     ```bash
-     cp .env.local.example .env.local
-     ```
-   - **Windows Command Prompt (`cmd.exe`):**
-     ```cmd
-     copy .env.local.example .env.local
-     ```
-
-   Open `.env.local` and configure your local MySQL connection credentials and initial administrator account:
-   ```ini
-   DB_HOST=localhost
-   DB_PORT=3306
-   DB_USER=root
-   DB_PASSWORD=your_mysql_password_here
-   DB_NAME=smart_ev
-
-   # Administrator Credentials (Read locally, excluded from Git)
-   INITIAL_ADMIN_NAME=System Administrator
-   INITIAL_ADMIN_EMAIL=admin@smartev.com
-   INITIAL_ADMIN_PASSWORD=your_secure_admin_password_here
-   ```
-   > **Note:** Configuring `.env.local` prior to running database scripts is essential so that `npm run db:setup` and `npm run db:seed-admin` can connect to MySQL and provision credentials.
-
-4. **Initialize MySQL Database & Base Schema:**
-   - **For a fresh installation:** Create the database in MySQL and import the base schema and sample records:
-     - **Linux / macOS / Git Bash:**
-       ```bash
-       mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS smart_ev;"
-       mysql -u root -p smart_ev < schema.sql
-       mysql -u root -p smart_ev < data.sql
-       ```
-     - **Windows PowerShell:**
-       ```powershell
-       mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS smart_ev;"
-       Get-Content schema.sql | mysql -u root -p smart_ev
-       Get-Content data.sql | mysql -u root -p smart_ev
-       ```
-   - **For an existing database:** If you already have `smart_ev` loaded with tables and sample data, skip importing `schema.sql` and `data.sql` to avoid overwriting existing data.
-
-5. **Deploy Additive Database Objects:**
-   Deploy or refresh views, functions, triggers, procedures, and administrator authentication tables:
-   ```bash
-   npm run db:setup
-   ```
-   *(Note: `npm run db:setup` is non-destructive, idempotent, and will not modify or drop your existing customer data).*
-
-6. **Provision Administrator Account:**
-   Seed the initial administrator account from environment variables:
-   ```bash
-   npm run db:seed-admin
-   ```
-   To safely update an existing administrator password from `.env.local`, run:
-   ```bash
-   npm run db:seed-admin -- --update-password
-   ```
-
-## Running the Application
-
-- **Development server:**
-  ```bash
-  npm run dev
-  ```
-- **Run Phase 8 Security & Auth Test Suite:**
-  ```bash
-  npm run test:auth
-  # or: node db/test-phase8.js
-  ```
-  *(Note: Ensure the development server `npm run dev` is running before executing this test suite, as it verifies live HTTP endpoints, cookie authentication, brute-force rate limiting, and CSRF protection).*
-- **Code linting:**
-  ```bash
-  npm run lint
-  ```
-- **Build production bundle:**
-  ```bash
-  npm run build
-  ```
-- **Start production server:**
-  ```bash
-  npm run start
-  ```
-
-## Application URL
-
-Once the application is running, open your web browser and visit:
-
-```
-http://localhost:3000
+```bash
+git clone https://github.com/Akash-MP19/Smart-EV-Charging-Management-System.git
+cd Smart-EV-Charging-Management-System
 ```
 
-Unauthenticated requests will automatically redirect to the `/login` portal.
-
-
-## Production-readiness verification
-
-Run locally with Node.js 22:
+### 2. Install dependencies
 
 ```bash
 npm ci
+```
+
+### 3. Configure the environment
+
+Create a `.env.local` file using `.env.local.example` and configure the MySQL connection and initial administrator credentials.
+
+### 4. Initialize the database
+
+Create a fresh MySQL database and import `schema.sql` and `data.sql`. Ensure table names match the application's queries on case-sensitive MySQL installations.
+
+```bash
+npm run db:setup
+npm run db:seed-admin
+```
+
+### 5. Run the application
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+## Testing and Verification
+
+```bash
 node --test tests/*.test.mjs
 npm run lint
 npm run build
-npm audit --omit=dev --audit-level=high
+npm audit --omit=dev
 ```
 
-The Verification GitHub Actions workflow runs these checks. Consult the latest run for actual results; a committed workflow does not imply a passing build.
+Automated verification is configured through GitHub Actions. Database-backed authentication tests should be executed only against an isolated test database.
 
-### Deployment checklist (not deployed)
+Comprehensive integration, concurrency, and browser testing remain areas for further verification.
 
-- Provision an isolated MySQL 8 database and verify support for stored routines, triggers and views. Follow the existing setup instructions; never import destructive schema or sample data into a live database.
-- Configure DB_HOST, DB_PORT, DB_USER, DB_PASSWORD and DB_NAME in the hosting provider's secret settings. Use a restricted application database account.
-- Set APP_URL to the exact public HTTPS origin. Enable DB_SSL=true and provide DB_SSL_CA if required by the database provider. Verify TLS separately for database setup scripts.
-- Seed a unique administrator password securely. Do not publish credentials or use real customer data in a public demo.
-- Check /api/health for HTTP 200 when the database is available and 503 when unavailable. Production responses omit schema details.
-- Verify hosting compatibility, backups, restore procedures and connection limits before going live. Railway and Vercel are candidates, not verified deployments.
+## Deployment
 
-### Remaining release gates
+The application is deployed on Vercel with an Enzonic cloud-hosted MySQL database.
 
-Middleware regression tests are not a substitute for full database-backed authentication or browser tests. Run the existing npm run test:auth suite only against an isolated seeded test database (it deletes login-attempt records and assumes sample data). Full CRUD, concurrent booking, billing, payment, CSRF, Playwright, dependency remediation and hosted MySQL compatibility remain to be verified. Do not treat this branch as production-certified.
+Database credentials are managed through environment variables. Public demo access is configured separately in the production environment.
+
+- **Application:** [Live Website](https://smart-ev-charging-flame.vercel.app/)
+- **Health Check:** [API Health Status](https://smart-ev-charging-flame.vercel.app/api/health)
+
+## Developer
+
+**Akash MP** - [GitHub](https://github.com/Akash-MP19)
+
+---
+
+Smart EV Charging & Energy Management System — A practical implementation of relational database management and full-stack web development.
